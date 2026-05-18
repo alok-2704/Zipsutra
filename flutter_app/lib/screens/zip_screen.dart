@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:archive/archive.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 
 class ZipScreen extends StatefulWidget {
   const ZipScreen({super.key});
@@ -20,7 +20,10 @@ class _ZipScreenState extends State<ZipScreen> {
       TextEditingController(text: 'archive');
 
   String? selectedDirectory;
-  bool showSaveOptions = false;
+
+  // Default save folder if the user doesn't choose one.
+  static const String defaultSaveDirectory =
+      '/storage/emulated/0/Download/ZipSutra';
 
   Future<void> pickFiles() async {
     final result = await FilePicker.platform.pickFiles(
@@ -35,28 +38,14 @@ class _ZipScreenState extends State<ZipScreen> {
   }
 
   Future<void> pickDirectory() async {
-  const downloadsPath = '/storage/emulated/0/Download/ZipSutra';
+    final directory = await FilePicker.platform.getDirectoryPath();
 
-  final directory = Directory(downloadsPath);
-
-  if (!await directory.exists()) {
-    await directory.create(recursive: true);
+    if (directory != null) {
+      selectedDirectory = directory;
+    }
   }
 
-  setState(() {
-    selectedDirectory = directory.path;
-  });
-}
-
   Future<void> createZip() async {
-    // First click on "Create ZIP" only reveals the save options.
-    if (!showSaveOptions) {
-      setState(() {
-        showSaveOptions = true;
-      });
-      return;
-    }
-
     if (selectedFiles.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -66,14 +55,80 @@ class _ZipScreenState extends State<ZipScreen> {
       return;
     }
 
-    if (selectedDirectory == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please choose a save location'),
-        ),
-      );
-      return;
-    }
+    // Reset defaults each time dialog opens.
+    zipNameController.text = 'archive';
+    selectedDirectory = null;
+
+    await showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: const Text('Create ZIP'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: zipNameController,
+                      decoration: const InputDecoration(
+                        labelText: 'ZIP File Name',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          await pickDirectory();
+                          setDialogState(() {});
+                        },
+                        icon: const Icon(Icons.folder_open),
+                        label: const Text('Choose Save Location'),
+                      ),
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    Text(
+                      selectedDirectory == null
+                          ? 'Default: Download/ZipSutra'
+                          : 'Save to:\n$selectedDirectory',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(dialogContext);
+                  },
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  onPressed: () async {
+                    Navigator.pop(dialogContext);
+                    await performZipCreation();
+                  },
+                  child: const Text('Save ZIP'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> performZipCreation() async {
+    // Use default directory if user did not choose one.
+    selectedDirectory ??= defaultSaveDirectory;
+
+    if (selectedFiles.isEmpty) return;
 
     setState(() {
       isCreatingZip = true;
@@ -98,31 +153,31 @@ class _ZipScreenState extends State<ZipScreen> {
 
       String zipName = zipNameController.text.trim();
 
-if (zipName.isEmpty) {
-  zipName = 'archive';
-}
+      if (zipName.isEmpty) {
+        zipName = 'archive';
+      }
 
-if (!zipName.toLowerCase().endsWith('.zip')) {
-  zipName += '.zip';
-}
+      if (!zipName.toLowerCase().endsWith('.zip')) {
+        zipName += '.zip';
+      }
 
-final directory = Directory(selectedDirectory!);
+      final directory = Directory(selectedDirectory!);
 
-if (!await directory.exists()) {
-  await directory.create(recursive: true);
-}
+      if (!await directory.exists()) {
+        await directory.create(recursive: true);
+      }
 
-final zipPath = '${directory.path}/$zipName';
-// Create the folder if it doesn't exist.
-if (!await directory.exists()) {
-  await directory.create(recursive: true);
-}
+      final zipPath = '${directory.path}/$zipName';
 
       final encoder = ZipEncoder();
       final zipData = encoder.encode(archive);
 
       final zipFile = File(zipPath);
       await zipFile.writeAsBytes(zipData);
+      await Share.shareXFiles(
+  [XFile(zipPath)],
+  text: 'ZIP created with ZipSutra',
+);
 
       if (!mounted) return;
 
@@ -183,37 +238,6 @@ if (!await directory.exists()) {
             ),
             const SizedBox(height: 20),
 
-            if (showSaveOptions) ...[
-              TextField(
-                controller: zipNameController,
-                decoration: const InputDecoration(
-                  labelText: 'ZIP File Name',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: pickDirectory,
-                  icon: const Icon(Icons.folder_open),
-                  label: const Text('Choose Save Location'),
-                ),
-              ),
-
-              if (selectedDirectory != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    'Save to:\n$selectedDirectory',
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                ),
-
-              const SizedBox(height: 16),
-            ],
-
             Expanded(
               child: selectedFiles.isEmpty
                   ? const Center(
@@ -253,11 +277,7 @@ if (!await directory.exists()) {
                       )
                     : const Icon(Icons.folder_zip),
                 label: Text(
-                  isCreatingZip
-                      ? 'Creating ZIP...'
-                      : showSaveOptions
-                          ? 'Save ZIP'
-                          : 'Create ZIP',
+                  isCreatingZip ? 'Creating ZIP...' : 'Create ZIP',
                 ),
               ),
             ),
