@@ -74,22 +74,24 @@ class HomeScreen extends StatelessWidget {
               elevation: 4,
               child: InkWell(
                 borderRadius: BorderRadius.circular(12),
-               onTap: () {
-  if (feature.title == 'Create ZIP') {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const CreateZipScreen(),
-      ),
-    );
-  } else {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${feature.title} coming soon'),
-      ),
-    );
-  }
-},
+                onTap: () {
+                  if (feature.title == 'Create ZIP') {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const ZipScreen(),
+                      ),
+                    );
+                  } else {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          '${feature.title} coming soon',
+                        ),
+                      ),
+                    );
+                  }
+                },
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
