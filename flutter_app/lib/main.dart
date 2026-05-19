@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'screens/zip_screen.dart';
+import 'screens/extract_zip_screen.dart';
 
 void main() {
   runApp(const ZipSutraApp());
@@ -80,6 +81,13 @@ class HomeScreen extends StatelessWidget {
                       context,
                       MaterialPageRoute(
                         builder: (_) => const ZipScreen(),
+                      ),
+                    );
+                  } else if (feature.title == 'Extract ZIP') {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const ExtractZipScreen(),
                       ),
                     );
                   } else {
