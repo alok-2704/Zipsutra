@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -15,14 +16,20 @@ class _CompressMediaScreenState extends State<CompressMediaScreen> {
   PlatformFile? selectedImage;
   File? compressedFile;
 
+  // Used only for FINAL compression when user taps the button.
   bool isCompressing = false;
 
-  /// Show the green success card only after the user taps
-  /// "Compress Image".
+  // Show the green success card only after final compression.
   bool showCompressionResult = false;
 
-  /// 95% means "compress by 95%".
+  // Slider value represents how much to compress.
+  // Example:
+  // 95% = compress heavily
+  // 10% = light compression
   double compressionPercent = 50;
+
+  // Debounce timer for live preview generation.
+  Timer? _previewDebounce;
 
   static const String outputDirectory =
       '/storage/emulated/0/Download/ZipSutra/Compressed';
@@ -40,12 +47,16 @@ class _CompressMediaScreenState extends State<CompressMediaScreen> {
         selectedImage = result.files.first;
         compressedFile = null;
         showCompressionResult = false;
+        compressionPercent = 50;
       });
+
+      // Generate initial preview
+      generatePreview(compressionPercent);
     }
   }
 
   // ---------------------------------------------------------------------------
-  // GET FORMAT
+  // GET OUTPUT FORMAT
   // ---------------------------------------------------------------------------
   CompressFormat getCompressFormat(String extension) {
     switch (extension.toLowerCase()) {
@@ -64,17 +75,16 @@ class _CompressMediaScreenState extends State<CompressMediaScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // PREVIEW COMPRESSION (used when moving the slider)
+  // GENERATE LIVE PREVIEW
+  // This creates a temporary compressed image so we can show
+  // the EXACT final size below the slider.
+  // IMPORTANT: It does NOT set isCompressing.
+  // So the "Compress Image" button will not show loading.
   // ---------------------------------------------------------------------------
   Future<void> generatePreview(double value) async {
     if (selectedImage == null || selectedImage!.path == null) {
       return;
     }
-
-    setState(() {
-      compressionPercent = value;
-      isCompressing = true;
-    });
 
     try {
       final originalPath = selectedImage!.path!;
@@ -85,7 +95,7 @@ class _CompressMediaScreenState extends State<CompressMediaScreen> {
       final previewPath =
           '${tempDir.path}/preview_compressed.$extension';
 
-      int quality = (100 - compressionPercent).round();
+      int quality = (100 - value).round();
       quality = quality.clamp(5, 100);
 
       final result =
@@ -100,20 +110,36 @@ class _CompressMediaScreenState extends State<CompressMediaScreen> {
         setState(() {
           compressedFile = File(result.path);
 
-          // This is only a preview.
+          // This is only preview data.
           // Do not show the green success card.
           showCompressionResult = false;
         });
       }
     } catch (_) {
-      // Ignore preview errors
-    } finally {
-      if (mounted) {
-        setState(() {
-          isCompressing = false;
-        });
-      }
+      // Ignore preview errors.
+      // The universe occasionally shrugs.
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // HANDLE SLIDER CHANGES
+  // Debounced so compression only starts after the user
+  // stops dragging the slider for 400ms.
+  // ---------------------------------------------------------------------------
+  void onCompressionSliderChanged(double value) {
+    setState(() {
+      compressionPercent = value;
+      showCompressionResult = false;
+    });
+
+    _previewDebounce?.cancel();
+
+    _previewDebounce = Timer(
+      const Duration(milliseconds: 400),
+      () {
+        generatePreview(value);
+      },
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -168,8 +194,6 @@ class _CompressMediaScreenState extends State<CompressMediaScreen> {
 
       setState(() {
         compressedFile = File(result.path);
-
-        // Show green success card only now.
         showCompressionResult = true;
       });
 
@@ -216,12 +240,22 @@ class _CompressMediaScreenState extends State<CompressMediaScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // BUILD
+  // CLEANUP
+  // ---------------------------------------------------------------------------
+  @override
+  void dispose() {
+    _previewDebounce?.cancel();
+    super.dispose();
+  }
+
+  // ---------------------------------------------------------------------------
+  // BUILD UI
   // ---------------------------------------------------------------------------
   @override
   Widget build(BuildContext context) {
-    final originalSize =
-        selectedImage != null ? formatFileSize(selectedImage!.size) : null;
+    final originalSize = selectedImage != null
+        ? formatFileSize(selectedImage!.size)
+        : null;
 
     final compressedSize = compressedFile != null
         ? formatFileSize(compressedFile!.lengthSync())
@@ -259,7 +293,7 @@ class _CompressMediaScreenState extends State<CompressMediaScreen> {
 
             const SizedBox(height: 20),
 
-            // IMAGE CARD
+            // IMAGE INFO CARD
             if (selectedImage != null)
               Card(
                 child: ListTile(
@@ -291,14 +325,12 @@ class _CompressMediaScreenState extends State<CompressMediaScreen> {
                 divisions: 94,
                 label:
                     '${compressionPercent.toStringAsFixed(0)}%',
-                onChanged: (value) {
-                  generatePreview(value);
-                },
+                onChanged: onCompressionSliderChanged,
               ),
 
               const SizedBox(height: 8),
 
-              // Show actual preview size from temporary compressed file
+              // EXACT preview size
               if (compressedFile != null)
                 Text(
                   '${formatFileSize(selectedImage!.size)} '
@@ -314,7 +346,7 @@ class _CompressMediaScreenState extends State<CompressMediaScreen> {
 
             const SizedBox(height: 20),
 
-            // GREEN RESULT CARD
+            // SUCCESS CARD
             if (compressedFile != null &&
                 showCompressionResult)
               Card(
@@ -343,7 +375,7 @@ class _CompressMediaScreenState extends State<CompressMediaScreen> {
               width: double.infinity,
               child: ElevatedButton.icon(
                 onPressed:
-                    isCompressing || selectedImage == null
+                    selectedImage == null || isCompressing
                         ? null
                         : compressImage,
                 icon: isCompressing

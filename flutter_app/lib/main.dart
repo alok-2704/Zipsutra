@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'screens/zip_screen.dart';
 import 'screens/extract_zip_screen.dart';
 import 'screens/compress_media_screen.dart';
-
+import 'screens/compress_media_menu_screen.dart';
 void main() {
   runApp(const ZipSutraApp());
 }
@@ -81,7 +81,7 @@ class HomeScreen extends StatelessWidget {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => const CompressMediaScreen(),
+        builder: (_) => const CompressMediaMenuScreen(),
       ),
     );
   } else if (feature.title == 'Create ZIP') {
