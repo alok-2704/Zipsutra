@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'screens/zip_screen.dart';
 import 'screens/extract_zip_screen.dart';
+import 'screens/compress_media_screen.dart';
 
 void main() {
   runApp(const ZipSutraApp());
@@ -76,30 +77,35 @@ class HomeScreen extends StatelessWidget {
               child: InkWell(
                 borderRadius: BorderRadius.circular(12),
                 onTap: () {
-                  if (feature.title == 'Create ZIP') {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const ZipScreen(),
-                      ),
-                    );
-                  } else if (feature.title == 'Extract ZIP') {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const ExtractZipScreen(),
-                      ),
-                    );
-                  } else {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          '${feature.title} coming soon',
-                        ),
-                      ),
-                    );
-                  }
-                },
+  if (feature.title == 'Compress Media') {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const CompressMediaScreen(),
+      ),
+    );
+  } else if (feature.title == 'Create ZIP') {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const ZipScreen(),
+      ),
+    );
+  } else if (feature.title == 'Extract ZIP') {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const ExtractZipScreen(),
+      ),
+    );
+  } else {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${feature.title} coming soon'),
+      ),
+    );
+  }
+},
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
