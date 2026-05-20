@@ -8,11 +8,14 @@ RUN apt-get update && \
 # Set working directory
 WORKDIR /app
 
-# Copy files
-COPY . .
+# Copy only backend files
+COPY python_backend/ /app/
 
 # Install Python dependencies
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Start Flask app
+# Expose Render port
+EXPOSE 10000
+
+# Start the Flask app
 CMD ["gunicorn", "app:app", "--bind", "0.0.0.0:10000"]
