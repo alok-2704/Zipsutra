@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-
+import 'pdf_compress_screen.dart';
 import 'compress_media_screen.dart';
 import 'video_compress_screen.dart';
 
@@ -20,10 +20,10 @@ class CompressMediaMenuScreen extends StatelessWidget {
         screen: const VideoCompressScreen(),
       ),
       _CompressionFeature(
-        title: 'Compress PDF',
-        icon: Icons.picture_as_pdf,
-        screen: null,
-      ),
+  title: 'Compress PDF',
+  icon: Icons.picture_as_pdf,
+  screen: const PdfCompressScreen(),
+),
       _CompressionFeature(
         title: 'Compress Audio',
         icon: Icons.audio_file,

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'screens/zip_screen.dart';
 import 'screens/extract_zip_screen.dart';
-import 'screens/compress_media_screen.dart';
 import 'screens/compress_media_menu_screen.dart';
 void main() {
   runApp(const ZipSutraApp());
