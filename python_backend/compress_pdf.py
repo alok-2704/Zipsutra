@@ -1,26 +1,31 @@
 import os
 import sys
 import subprocess
+import shutil
 
 
 def get_quality_setting(percent: int) -> str:
-    # Higher percent = stronger compression.
-    # Ghostscript preset names are backwards enough to qualify as performance art.
     if percent >= 90:
-        return "/screen"      # Maximum compression
+        return "/screen"
     elif percent >= 70:
         return "/ebook"
     elif percent >= 40:
         return "/printer"
     else:
-        return "/prepress"    # Least compression
+        return "/prepress"
 
 
 def compress_pdf(input_path: str, output_path: str, percent: int) -> int:
     quality = get_quality_setting(percent)
 
+    # Windows uses gswin64c, Linux uses gs.
+    gs_command = shutil.which("gs") or shutil.which("gswin64c")
+
+    if not gs_command:
+        raise RuntimeError("Ghostscript executable not found.")
+
     command = [
-        "gswin64c",
+        gs_command,
         "-sDEVICE=pdfwrite",
         "-dCompatibilityLevel=1.4",
         "-dNOPAUSE",
