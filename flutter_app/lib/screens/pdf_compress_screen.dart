@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 class PdfCompressScreen extends StatefulWidget {
   const PdfCompressScreen({super.key});
@@ -54,59 +55,49 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
   // COMPRESS PDF USING PYTHON BACKEND
   // ---------------------------------------------------------------------------
   Future<File?> compressPdfToPath(String outputPath) async {
-    if (selectedPdf == null || selectedPdf!.path == null) {
-      return null;
-    }
-
-    try {
-      // Project structure:
-      // E:\Zipsutra\
-      // ├── python_backend\
-      // │   └── compress_pdf.py
-      // └── flutter_app\
-      //
-      // Flutter runs inside flutter_app.
-      // Directory.current.parent = E:\Zipsutra
-
-      final projectRoot = Directory.current.parent.path;
-
-      final scriptPath = 'E:/Zipsutra/python_backend/compress_pdf.py';
-
-      // Verify script exists
-      if (!await File(scriptPath).exists()) {
-        debugPrint('Python script not found: $scriptPath');
-        return null;
-      }
-
-      final process = await Process.run(
-  'python',
-  [
-    scriptPath,
-    selectedPdf!.path!,
-    outputPath,
-    compressionPercent.round().toString(),
-  ],
-);
-      debugPrint('Exit Code: ${process.exitCode}');
-      debugPrint('STDOUT: ${process.stdout}');
-      debugPrint('STDERR: ${process.stderr}');
-
-      if (process.exitCode != 0) {
-        return null;
-      }
-
-      final outputFile = File(outputPath);
-
-      if (await outputFile.exists()) {
-        return outputFile;
-      }
-
-      return null;
-    } catch (e) {
-      debugPrint('PDF compression error: $e');
-      return null;
-    }
+  if (selectedPdf == null || selectedPdf!.path == null) {
+    return null;
   }
+
+  try {
+    final uri = Uri.parse(
+      'https://zipsutra.onrender.com/compress-pdf',
+    );
+
+    final request = http.MultipartRequest('POST', uri);
+
+    // Add PDF file
+    request.files.add(
+      await http.MultipartFile.fromPath(
+        'file',
+        selectedPdf!.path!,
+      ),
+    );
+
+    // Add compression percentage
+    request.fields['percent'] =
+        compressionPercent.round().toString();
+
+    final streamedResponse = await request.send();
+    final response =
+        await http.Response.fromStream(streamedResponse);
+
+    if (response.statusCode != 200) {
+      debugPrint(
+        'API Error: ${response.statusCode}\n${response.body}',
+      );
+      return null;
+    }
+
+    final outputFile = File(outputPath);
+    await outputFile.writeAsBytes(response.bodyBytes);
+
+    return outputFile;
+  } catch (e) {
+    debugPrint('PDF compression error: $e');
+    return null;
+  }
+}
 
   // ---------------------------------------------------------------------------
   // GENERATE LIVE PREVIEW
