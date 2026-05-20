@@ -1,6 +1,7 @@
 from flask import Flask, request, send_file, jsonify
 import os
 import tempfile
+import traceback
 from compress_pdf import compress_pdf
 
 app = Flask(__name__)
@@ -26,7 +27,11 @@ def compress_pdf_api():
 
             uploaded_file.save(input_path)
 
+            # Compress the PDF
             compress_pdf(input_path, output_path, percent)
+
+            if not os.path.exists(output_path):
+                return jsonify({"error": "Output PDF not created"}), 500
 
             return send_file(
                 output_path,
@@ -36,7 +41,10 @@ def compress_pdf_api():
             )
 
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        return jsonify({
+            "error": str(e),
+            "traceback": traceback.format_exc(),
+        }), 500
 
 
 if __name__ == "__main__":
