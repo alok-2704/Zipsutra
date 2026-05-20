@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:syncfusion_flutter_pdf/pdf.dart';
 
 class PdfCompressScreen extends StatefulWidget {
   const PdfCompressScreen({super.key});
@@ -19,10 +18,11 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
   bool isCompressing = false;
   bool showCompressionResult = false;
 
-  // Slider value: how much to compress
+  // Slider value = how much compression to apply.
+  // 95% => maximum compression
+  // 10% => light compression
   double compressionPercent = 50;
 
-  // Debounce timer for live preview
   Timer? _previewDebounce;
 
   static const String outputDirectory =
@@ -45,55 +45,79 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
         compressionPercent = 50;
       });
 
-      // Generate initial preview
-      generatePreview(compressionPercent);
+      // Generate preview immediately
+      await generatePreview(compressionPercent);
     }
   }
 
   // ---------------------------------------------------------------------------
-  // COMPRESS PDF TO TEMP FILE (used for preview and final save)
+  // COMPRESS PDF USING PYTHON BACKEND
   // ---------------------------------------------------------------------------
   Future<File?> compressPdfToPath(String outputPath) async {
-  if (selectedPdf == null || selectedPdf!.path == null) {
-    return null;
+    if (selectedPdf == null || selectedPdf!.path == null) {
+      return null;
+    }
+
+    try {
+      // Project structure:
+      // E:\Zipsutra\
+      // ├── python_backend\
+      // │   └── compress_pdf.py
+      // └── flutter_app\
+      //
+      // Flutter runs inside flutter_app.
+      // Directory.current.parent = E:\Zipsutra
+
+      final projectRoot = Directory.current.parent.path;
+
+      final scriptPath = 'E:/Zipsutra/python_backend/compress_pdf.py';
+
+      // Verify script exists
+      if (!await File(scriptPath).exists()) {
+        debugPrint('Python script not found: $scriptPath');
+        return null;
+      }
+
+      final process = await Process.run(
+  'python',
+  [
+    scriptPath,
+    selectedPdf!.path!,
+    outputPath,
+    compressionPercent.round().toString(),
+  ],
+);
+      debugPrint('Exit Code: ${process.exitCode}');
+      debugPrint('STDOUT: ${process.stdout}');
+      debugPrint('STDERR: ${process.stderr}');
+
+      if (process.exitCode != 0) {
+        return null;
+      }
+
+      final outputFile = File(outputPath);
+
+      if (await outputFile.exists()) {
+        return outputFile;
+      }
+
+      return null;
+    } catch (e) {
+      debugPrint('PDF compression error: $e');
+      return null;
+    }
   }
 
-  try {
-    final inputFile = File(selectedPdf!.path!);
-    final inputBytes = await inputFile.readAsBytes();
-
-    // Load PDF
-    final document = PdfDocument(
-      inputBytes: inputBytes,
-    );
-
-    // Set highest available compression level
-    document.compressionLevel = PdfCompressionLevel.best;
-
-    // Save output
-    final outputBytes = await document.save();
-    document.dispose();
-
-    final outputFile = File(outputPath);
-    await outputFile.writeAsBytes(outputBytes);
-
-    return outputFile;
-  } catch (e) {
-    debugPrint('PDF compression error: $e');
-    return null;
-  }
-}
   // ---------------------------------------------------------------------------
-  // GENERATE EXACT PREVIEW
+  // GENERATE LIVE PREVIEW
   // ---------------------------------------------------------------------------
   Future<void> generatePreview(double value) async {
     if (selectedPdf == null) return;
 
     try {
       final tempDir = Directory.systemTemp;
-
       final previewPath =
-          '${tempDir.path}/preview_compressed.pdf';
+          '${tempDir.path}/preview_${DateTime.now().millisecondsSinceEpoch}.pdf';
 
       final result = await compressPdfToPath(previewPath);
 
@@ -104,7 +128,8 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
         });
       }
     } catch (_) {
-      // Ignore preview errors
+      // Ignore preview errors.
+      // Sometimes software stares into the void and says nothing.
     }
   }
 
@@ -120,7 +145,7 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
     _previewDebounce?.cancel();
 
     _previewDebounce = Timer(
-      const Duration(milliseconds: 400),
+      const Duration(milliseconds: 500),
       () {
         generatePreview(value);
       },
@@ -261,7 +286,7 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
 
             const SizedBox(height: 20),
 
-            // PDF INFO
+            // PDF INFO CARD
             if (selectedPdf != null)
               Card(
                 child: ListTile(
@@ -298,6 +323,7 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
 
               const SizedBox(height: 8),
 
+              // EXACT PREVIEW SIZE
               if (compressedFile != null)
                 Text(
                   '${formatFileSize(selectedPdf!.size)} '
