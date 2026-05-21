@@ -78,9 +78,14 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
     request.fields['percent'] =
         compressionPercent.round().toString();
 
-    final streamedResponse = await request.send();
-    final response =
-        await http.Response.fromStream(streamedResponse);
+   final streamedResponse = await request.send().timeout(
+  const Duration(minutes: 3),
+);
+    final response = await http.Response.fromStream(
+  streamedResponse,
+).timeout(
+  const Duration(minutes: 3),
+);
 
     if (response.statusCode != 200) {
       debugPrint(
@@ -375,7 +380,7 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
                     : const Icon(Icons.compress),
                 label: Text(
                   isCompressing
-                      ? 'Compressing...'
+                      ? 'Uploading and Compressing...'
                       : 'Compress PDF',
                 ),
               ),
